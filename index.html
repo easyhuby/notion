@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>포레스트 노트 - 나만의 워크스페이스</title>
+
+  <!-- PWA 메타 태그 및 매니페스트 연결 (GitHub Pages / PWABuilder APK 변환용) -->
+  <meta name="theme-color" content="#048243" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="포레스트 노트" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Pretendard 폰트 -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              primary: '#048243',   // Deep Jungle Green
+              secondary: '#32BF84', // Mint Green
+              accent: '#CAFFFB',    // Light Aqua Highlight
+            }
+          },
+          fontFamily: {
+            sans: ['Pretendard', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'Roboto', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #FFFFFF;
+      color: #1F2937;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+    /* 깔끔한 스크롤바 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D1D5DB;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #9CA3AF;
+    }
+    /* textarea 자동 높이 & 포커스 아웃라인 제거 */
+    textarea.block-input,
+    input.block-input {
+      background: transparent;
+      border: none;
+      outline: none;
+      resize: none;
+      width: 100%;
+    }
+    .safe-top {
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+    .safe-bottom {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    /* 블록 호버 액션 */
+    .block-row:hover .block-actions,
+    .block-row:focus-within .block-actions {
+      opacity: 1;
+    }
+    /* 체크박스 커스텀 */
+    .todo-checkbox {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border: 2px solid #9CA3AF;
+      border-radius: 5px;
+      background-color: #FFFFFF;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+      flex-shrink: 0;
+    }
+    .todo-checkbox:checked {
+      background-color: #048243;
+      border-color: #048243;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 16 16' fill='white' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M12.207 4.793a1 1 0 010 1.414l-5 5a1 1 0 01-1.414 0l-2-2a1 1 0 011.414-1.414L6.5 9.086l4.293-4.293a1 1 0 011.414 0z'/%3E%3C/svg%3E");
+      background-size: 12px 12px;
+      background-position: center;
+      background-repeat: no-repeat;
+    }
+    /* 사이드바 트랜지션 */
+    .sidebar-drawer {
+      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+  </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden bg-white">
+
+  <!-- 전체 레이아웃 -->
+  <div class="relative flex flex-1 h-full overflow-hidden">
+
+    <!-- 모바일 사이드바 백드롭 오버레이 -->
+    <div id="sidebarBackdrop" class="fixed inset-0 bg-black/30 z-40 hidden lg:hidden backdrop-blur-[1px]"></div>
+
+    <!-- 좌측 접이식 사이드바 (모바일: 슬라이드 드로어, PC: 고정) -->
+    <aside id="sidebar" class="sidebar-drawer fixed lg:static inset-y-0 left-0 z-50 w-72 max-w-[82vw] bg-[#F7F8F9] border-r border-gray-200/80 flex flex-col -translate-x-full lg:translate-x-0 safe-top safe-bottom">
+      <!-- 워크스페이스 헤더 -->
+      <div class="h-14 px-4 flex items-center justify-between border-b border-gray-200/70 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-7 h-7 rounded-lg bg-[#048243] text-white flex items-center justify-center font-bold text-sm shadow-sm shrink-0">
+            F
+          </div>
+          <span class="font-bold text-sm text-gray-900 truncate">포레스트 워크스페이스</span>
+        </div>
+        <button id="closeSidebarBtn" class="lg:hidden p-1.5 rounded-lg hover:bg-gray-200/70 text-gray-600" aria-label="사이드바 닫기">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- 새 페이지 버튼 -->
+      <div class="px-3 pt-3 pb-2 shrink-0">
+        <button id="newPageBtn" class="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-[#048243] text-white text-sm font-semibold shadow-sm hover:bg-[#036a36] active:scale-[0.98] transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+          </svg>
+          <span>새 페이지 만들기</span>
+        </button>
+      </div>
+
+      <!-- 페이지 목록 라벨 -->
+      <div class="px-4 pt-2 pb-1 flex items-center justify-between shrink-0">
+        <span class="text-[11px] font-bold text-gray-400 tracking-wider">내 페이지</span>
+        <span id="pageCount" class="text-[11px] font-semibold text-[#048243] bg-[#CAFFFB] px-1.5 py-0.5 rounded-md">0</span>
+      </div>
+
+      <!-- 페이지 리스트 (스크롤 영역) -->
+      <nav id="pageList" class="flex-1 overflow-y-auto px-2 py-1 space-y-0.5">
+        <!-- JS로 렌더링 -->
+      </nav>
+
+      <!-- 하단 JSON 백업 / 복원 영역 -->
+      <div class="p-3 border-t border-gray-200/70 bg-[#F2F4F5] shrink-0 space-y-2">
+        <div class="grid grid-cols-2 gap-2">
+          <button id="exportJsonBtn" class="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-700 hover:bg-[#CAFFFB]/40 hover:border-[#32BF84] hover:text-[#048243] transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/>
+            </svg>
+            JSON 백업
+          </button>
+          <button id="importJsonBtn" class="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-700 hover:bg-[#CAFFFB]/40 hover:border-[#32BF84] hover:text-[#048243] transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M17 8l-5-5-5 5M12 3v12"/>
+            </svg>
+            불러오기
+          </button>
+        </div>
+        <input id="importFileInput" type="file" accept=".json,application/json" class="hidden" />
+        <p class="text-[10px] text-center text-gray-400">모든 내용은 기기에 자동 저장됩니다.</p>
+      </div>
+    </aside>
+
+    <!-- 우측 메인 에디터 영역 -->
+    <div class="flex-1 flex flex-col min-w-0 h-full bg-white">
+
+      <!-- 상단 툴바 -->
+      <header class="h-14 px-3 sm:px-6 border-b border-gray-100 flex items-center justify-between shrink-0 bg-white/95 backdrop-blur-sm safe-top">
+        <div class="flex items-center gap-2 min-w-0">
+          <!-- 사이드바 열기/접기 버튼 -->
+          <button id="toggleSidebarBtn" class="p-2 rounded-lg hover:bg-gray-100 text-gray-600 active:scale-95 transition shrink-0" aria-label="메뉴 열기">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/>
+            </svg>
+          </button>
+
+          <!-- 현재 페이지 브레드크럼 -->
+          <div class="flex items-center gap-1.5 min-w-0 text-sm text-gray-500">
+            <span id="headerIcon" class="text-base leading-none">🌿</span>
+            <span id="headerTitle" class="font-semibold text-gray-800 truncate max-w-[160px] sm:max-w-[300px]">환영합니다</span>
+          </div>
+        </div>
+
+        <!-- 우측 상태 표시 & 삭제 -->
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="saveStatus" class="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium text-[#048243] bg-[#CAFFFB]/70 px-2.5 py-1 rounded-full">
+            <span class="w-1.5 h-1.5 rounded-full bg-[#32BF84]"></span>
+            자동 저장됨
+          </span>
+          <button id="deleteCurrentPageBtn" class="p-2 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition" title="현재 페이지 삭제" aria-label="현재 페이지 삭제">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- 에디터 스크롤 본문 -->
+      <main id="editorScrollArea" class="flex-1 overflow-y-auto px-5 sm:px-10 md:px-16 py-8 pb-32">
+        <div class="max-w-3xl mx-auto">
+
+          <!-- 이모지 아이콘 선택기 -->
+          <div class="relative mb-3">
+            <button id="emojiPickerBtn" class="w-14 h-14 rounded-2xl hover:bg-[#CAFFFB]/50 flex items-center justify-center text-4xl transition border border-transparent hover:border-[#32BF84]/40" title="아이콘 변경">
+              <span id="pageIconDisplay">🌿</span>
+            </button>
+            <!-- 이모지 팔레트 팝오버 -->
+            <div id="emojiPopover" class="hidden absolute left-0 top-16 z-30 bg-white rounded-2xl shadow-xl border border-gray-200 p-3 w-64">
+              <p class="text-[11px] font-bold text-gray-400 mb-2 px-1">아이콘 선택</p>
+              <div id="emojiGrid" class="grid grid-cols-6 gap-1">
+                <!-- JS로 렌더링 -->
+              </div>
+            </div>
+          </div>
+
+          <!-- 페이지 제목 입력 -->
+          <input
+            id="pageTitleInput"
+            type="text"
+            placeholder="제목 없음"
+            class="w-full text-3xl sm:text-4xl font-extrabold text-gray-900 placeholder-gray-300 bg-transparent border-none outline-none mb-2 tracking-tight"
+          />
+
+          <!-- 수정 시간 메타 정보 -->
+          <p id="pageMeta" class="text-xs text-gray-400 mb-6 pb-4 border-b border-gray-100">
+            마지막 수정: 방금 전
+          </p>
+
+          <!-- 블록 에디터 리스트 -->
+          <div id="blocksContainer" class="space-y-2.5">
+            <!-- JS로 렌더링 -->
+          </div>
+
+          <!-- 새 블록 추가 바 (노션 스타일) -->
+          <div class="mt-8 pt-4 border-t border-dashed border-gray-200">
+            <p class="text-[11px] font-bold text-gray-400 mb-2.5">+ 블록 추가하기</p>
+            <div class="flex flex-wrap gap-2">
+              <button data-add-block="heading" class="add-block-btn flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F7F8F9] hover:bg-[#CAFFFB]/60 text-xs font-semibold text-gray-700 hover:text-[#048243] border border-gray-200/80 hover:border-[#32BF84] transition active:scale-95">
+                <span class="font-extrabold text-[#048243]">H</span> 소제목
+              </button>
+              <button data-add-block="paragraph" class="add-block-btn flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F7F8F9] hover:bg-[#CAFFFB]/60 text-xs font-semibold text-gray-700 hover:text-[#048243] border border-gray-200/80 hover:border-[#32BF84] transition active:scale-95">
+                <span>¶</span> 본문 텍스트
+              </button>
+              <button data-add-block="callout" class="add-block-btn flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#CAFFFB]/50 hover:bg-[#CAFFFB] text-xs font-semibold text-[#048243] border border-[#32BF84]/40 transition active:scale-95">
+                <span>💡</span> 콜아웃 박스
+              </button>
+              <button data-add-block="todo" class="add-block-btn flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F7F8F9] hover:bg-[#CAFFFB]/60 text-xs font-semibold text-gray-700 hover:text-[#048243] border border-gray-200/80 hover:border-[#32BF84] transition active:scale-95">
+                <span class="text-[#32BF84]">☑</span> 할 일 체크리스트
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- 삭제 확인 커스텀 모달 (alert/confirm 미사용) -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-[70] bg-black/40 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-xs w-full p-5 space-y-4 border border-gray-100">
+      <div>
+        <h3 class="text-base font-bold text-gray-900">페이지를 삭제할까요?</h3>
+        <p id="confirmModalDesc" class="text-xs text-gray-500 mt-1 leading-relaxed">삭제한 페이지는 복구할 수 없습니다.</p>
+      </div>
+      <div class="flex gap-2 justify-end">
+        <button id="cancelDeleteBtn" class="px-4 py-2 rounded-xl text-xs font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 transition">취소</button>
+        <button id="confirmDeleteBtn" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-red-500 hover:bg-red-600 transition">삭제</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[80] px-4 py-2.5 rounded-full bg-gray-900/90 text-white text-xs font-semibold shadow-lg whitespace-nowrap">
+    저장되었습니다.
+  </div>
+
+  <script>
+    // =====================================================
+    // 상수 및 초기 샘플 데이터
+    // =====================================================
+    const STORAGE_KEY = 'forest_notion_workspace_v1';
+    const EMOJIS = [
+      '🌿', '📝', '📚', '💡', '✅', '🎯',
+      '📅', '🚀', '💻', '📌', '🗂️', '⚡',
+      '🛠️', '📊', '🎨', '🧠', '🔒', '⭐',
+      '🔥', '🌱', '🍀', '☕', '🏠', '🎧'
+    ];
+
+    const DEFAULT_PAGES = [
+      {
+        id: 'page_welcome',
+        icon: '🌿',
+        title: '포레스트 노트에 오신 걸 환영해요',
+        updatedAt: new Date().toISOString(),
+        blocks: [
+          {
+            id: 'b1',
+            type: 'callout',
+            text: '이 앱은 깔끔한 노션 스타일의 개인 워크스페이스입니다. 모든 작성 내용은 브라우저(기기)에 자동 저장되며, 좌측 하단에서 JSON으로 백업할 수 있습니다.'
+          },
+          {
+            id: 'b2',
+            type: 'heading',
+            text: '주요 기능 둘러보기'
+          },
+          {
+            id: 'b3',
+            type: 'paragraph',
+            text: '상단의 이모지를 눌러 페이지 아이콘을 바꾸거나, 아래의 [+ 블록 추가하기] 버튼을 눌러 소제목, 본문, 콜아웃 박스, 할 일 체크리스트를 자유롭게 추가해보세요.'
+          },
+          {
+            id: 'b4',
+            type: 'todo',
+            text: '좌측 사이드바에서 새 페이지 만들어보기',
+            checked: false
+          },
+          {
+            id: 'b5',
+            type: 'todo',
+            text: '완료한 할 일 체크박스 눌러보기',
+            checked: true
+          },
+          {
+            id: 'b6',
+            type: 'todo',
+            text: 'GitHub Pages에 올리고 PWABuilder로 APK 만들기',
+            checked: false
+          }
+        ]
+      },
+      {
+        id: 'page_daily',
+        icon: '📅',
+        title: '오늘의 할 일 정리',
+        updatedAt: new Date().toISOString(),
+        blocks: [
+          {
+            id: 'd1',
+            type: 'heading',
+            text: '오전 루틴'
+          },
+          {
+            id: 'd2',
+            type: 'todo',
+            text: '물 한 잔 마시고 하루 계획 점검하기',
+            checked: true
+          },
+          {
+            id: 'd3',
+            type: 'todo',
+            text: '중요한 메일 및 메시지 확인',
+            checked: false
+          },
+          {
+            id: 'd4',
+            type: 'callout',
+            text: '오늘 가장 집중해서 끝낼 핵심 목표 1가지를 적어두세요!'
+          }
+        ]
+      }
+    ];
+
+    // =====================================================
+    // 상태 관리
+    // =====================================================
+    let state = {
+      pages: [],
+      activePageId: null
+    };
+    let pendingDeletePageId = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.pages) && parsed.pages.length > 0) {
+            state.pages = parsed.pages;
+            state.activePageId = parsed.activePageId || parsed.pages[0].id;
+            return;
+          }
+        }
+      } catch (e) {
+        console.error('데이터 불러오기 오류:', e);
+      }
+      state.pages = JSON.parse(JSON.stringify(DEFAULT_PAGES));
+      state.activePageId = state.pages[0].id;
+      saveState(false);
+    }
+
+    function saveState(showIndicator = true) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (showIndicator) flashSaveStatus();
+      } catch (e) {
+        console.error('데이터 저장 오류:', e);
+        showToast('저장 공간이 부족하여 저장하지 못했습니다.');
+      }
+    }
+
+    function flashSaveStatus() {
+      const el = document.getElementById('saveStatus');
+      if (!el) return;
+      el.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#32BF84]"></span> 저장됨`;
+      clearTimeout(window.__saveTimer);
+      window.__saveTimer = setTimeout(() => {
+        el.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#32BF84]"></span> 자동 저장됨`;
+      }, 1500);
+    }
+
+    function getActivePage() {
+      return state.pages.find(p => p.id === state.activePageId) || state.pages[0];
+    }
+
+    function formatTime(iso) {
+      try {
+        const d = new Date(iso);
+        return d.toLocaleString('ko-KR', {
+          month: 'short',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit'
+        });
+      } catch {
+        return '방금 전';
+      }
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2200);
+    }
+
+    function autoResizeTextarea(el) {
+      el.style.height = 'auto';
+      el.style.height = el.scrollHeight + 'px';
+    }
+
+    // =====================================================
+    // UI 렌더링
+    // =====================================================
+    function renderSidebar() {
+      const list = document.getElementById('pageList');
+      const count = document.getElementById('pageCount');
+      count.textContent = state.pages.length;
+
+      list.innerHTML = state.pages.map(page => {
+        const isActive = page.id === state.activePageId;
+        const displayTitle = page.title.trim() || '제목 없음';
+        return `
+          <div
+            data-page-id="${page.id}"
+            class="page-item group flex items-center justify-between gap-2 px-3 py-2 rounded-xl cursor-pointer transition ${
+              isActive
+                ? 'bg-[#CAFFFB]/70 text-[#048243] font-bold'
+                : 'text-gray-700 hover:bg-gray-200/60 font-medium'
+            }"
+          >
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+              <span class="text-base leading-none shrink-0">${page.icon || '📄'}</span>
+              <span class="text-sm truncate">${escapeHtml(displayTitle)}</span>
+            </div>
+            <button
+              data-del-id="${page.id}"
+              class="del-page-btn opacity-70 lg:opacity-0 lg:group-hover:opacity-100 p-1 rounded-md hover:bg-red-100 hover:text-red-500 text-gray-400 transition shrink-0"
+              title="페이지 삭제"
+              aria-label="페이지 삭제"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+              </svg>
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      // 페이지 클릭 이벤트
+      list.querySelectorAll('.page-item').forEach(item => {
+        item.addEventListener('click', (e) => {
+          if (e.target.closest('.del-page-btn')) return;
+          state.activePageId = item.dataset.pageId;
+          saveState(false);
+          renderAll();
+          closeMobileSidebar();
+        });
+      });
+
+      // 페이지 삭제 버튼 이벤트
+      list.querySelectorAll('.del-page-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          requestDeletePage(btn.dataset.delId);
+        });
+      });
+    }
+
+    function renderEditor() {
+      const page = getActivePage();
+      if (!page) return;
+
+      document.getElementById('headerIcon').textContent = page.icon || '📄';
+      document.getElementById('headerTitle').textContent = page.title.trim() || '제목 없음';
+      document.getElementById('pageIconDisplay').textContent = page.icon || '📄';
+
+      const titleInput = document.getElementById('pageTitleInput');
+      if (document.activeElement !== titleInput) {
+        titleInput.value = page.title;
+      }
+
+      document.getElementById('pageMeta').textContent = `마지막 수정: ${formatTime(page.updatedAt)}`;
+
+      renderBlocks();
+    }
+
+    function renderBlocks() {
+      const page = getActivePage();
+      const container = document.getElementById('blocksContainer');
+      if (!page) return;
+
+      if (page.blocks.length === 0) {
+        container.innerHTML = `
+          <div class="py-8 text-center text-sm text-gray-400">
+            아직 작성된 블록이 없습니다. 아래 버튼으로 내용을 추가해보세요.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = page.blocks.map((block, idx) => {
+        const moveUpDisabled = idx === 0 ? 'opacity-30 pointer-events-none' : '';
+        const moveDownDisabled = idx === page.blocks.length - 1 ? 'opacity-30 pointer-events-none' : '';
+
+        const actionsHtml = `
+          <div class="block-actions opacity-100 sm:opacity-0 transition-opacity flex items-center gap-0.5 shrink-0 pt-0.5">
+            <button data-action="up" data-idx="${idx}" class="p-1 rounded hover:bg-gray-100 text-gray-400 hover:text-[#048243] ${moveUpDisabled}" title="위로 이동">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>
+            </button>
+            <button data-action="down" data-idx="${idx}" class="p-1 rounded hover:bg-gray-100 text-gray-400 hover:text-[#048243] ${moveDownDisabled}" title="아래로 이동">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <button data-action="delete" data-idx="${idx}" class="p-1 rounded hover:bg-red-50 text-gray-400 hover:text-red-500" title="블록 삭제">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+        `;
+
+        if (block.type === 'heading') {
+          return `
+            <div class="block-row flex items-start gap-2 pt-3 pb-1">
+              <textarea
+                rows="1"
+                data-block-id="${block.id}"
+                placeholder="소제목 입력..."
+                class="block-input block-textarea flex-1 text-xl sm:text-2xl font-bold text-gray-900 placeholder-gray-300 leading-snug"
+              >${escapeHtml(block.text)}</textarea>
+              ${actionsHtml}
+            </div>
+          `;
+        }
+
+        if (block.type === 'callout') {
+          return `
+            <div class="block-row flex items-start gap-3 p-4 rounded-xl bg-[#CAFFFB]/60 border-l-4 border-[#048243]">
+              <span class="text-lg leading-none pt-0.5 shrink-0">💡</span>
+              <textarea
+                rows="1"
+                data-block-id="${block.id}"
+                placeholder="강조할 내용이나 메모를 입력하세요..."
+                class="block-input block-textarea flex-1 text-sm sm:text-[15px] font-medium text-[#048243] placeholder-[#048243]/50 leading-relaxed"
+              >${escapeHtml(block.text)}</textarea>
+              ${actionsHtml}
+            </div>
+          `;
+        }
+
+        if (block.type === 'todo') {
+          return `
+            <div class="block-row flex items-start gap-2.5 py-1 px-1 rounded-lg hover:bg-gray-50/80 transition">
+              <input
+                type="checkbox"
+                data-todo-id="${block.id}"
+                class="todo-checkbox mt-1"
+                ${block.checked ? 'checked' : ''}
+              />
+              <textarea
+                rows="1"
+                data-block-id="${block.id}"
+                placeholder="할 일 입력..."
+                class="block-input block-textarea flex-1 text-sm sm:text-[15px] leading-relaxed ${
+                  block.checked ? 'line-through text-gray-400' : 'text-gray-800'
+                } placeholder-gray-300"
+              >${escapeHtml(block.text)}</textarea>
+              ${actionsHtml}
+            </div>
+          `;
+        }
+
+        // default: paragraph
+        return `
+          <div class="block-row flex items-start gap-2 py-0.5">
+            <textarea
+              rows="1"
+              data-block-id="${block.id}"
+              placeholder="내용을 입력하세요..."
+              class="block-input block-textarea flex-1 text-sm sm:text-[15px] text-gray-700 placeholder-gray-300 leading-relaxed"
+            >${escapeHtml(block.text)}</textarea>
+            ${actionsHtml}
+          </div>
+        `;
+      }).join('');
+
+      // textarea 자동 높이 및 입력 이벤트
+      container.querySelectorAll('.block-textarea').forEach(ta => {
+        autoResizeTextarea(ta);
+        ta.addEventListener('input', () => {
+          autoResizeTextarea(ta);
+          const blockId = ta.dataset.blockId;
+          const b = page.blocks.find(item => item.id === blockId);
+          if (b) {
+            b.text = ta.value;
+            page.updatedAt = new Date().toISOString();
+            document.getElementById('pageMeta').textContent = `마지막 수정: ${formatTime(page.updatedAt)}`;
+            saveState(true);
+          }
+        });
+      });
+
+      // To-do 체크박스 이벤트
+      container.querySelectorAll('.todo-checkbox').forEach(chk => {
+        chk.addEventListener('change', () => {
+          const blockId = chk.dataset.todoId;
+          const b = page.blocks.find(item => item.id === blockId);
+          if (b) {
+            b.checked = chk.checked;
+            page.updatedAt = new Date().toISOString();
+            saveState(true);
+            renderBlocks();
+          }
+        });
+      });
+
+      // 블록 이동/삭제 버튼 이벤트
+      container.querySelectorAll('.block-actions button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = parseInt(btn.dataset.idx, 10);
+          const action = btn.dataset.action;
+          if (action === 'delete') {
+            page.blocks.splice(idx, 1);
+          } else if (action === 'up' && idx > 0) {
+            [page.blocks[idx - 1], page.blocks[idx]] = [page.blocks[idx], page.blocks[idx - 1]];
+          } else if (action === 'down' && idx < page.blocks.length - 1) {
+            [page.blocks[idx], page.blocks[idx + 1]] = [page.blocks[idx + 1], page.blocks[idx]];
+          }
+          page.updatedAt = new Date().toISOString();
+          saveState(true);
+          renderBlocks();
+        });
+      });
+    }
+
+    function renderEmojiGrid() {
+      const grid = document.getElementById('emojiGrid');
+      grid.innerHTML = EMOJIS.map(emoji => `
+        <button data-emoji="${emoji}" class="emoji-choice w-9 h-9 rounded-lg hover:bg-[#CAFFFB] text-xl flex items-center justify-center transition">
+          ${emoji}
+        </button>
+      `).join('');
+
+      grid.querySelectorAll('.emoji-choice').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const page = getActivePage();
+          if (!page) return;
+          page.icon = btn.dataset.emoji;
+          page.updatedAt = new Date().toISOString();
+          saveState(true);
+          document.getElementById('emojiPopover').classList.add('hidden');
+          renderAll();
+        });
+      });
+    }
+
+    function renderAll() {
+      renderSidebar();
+      renderEditor();
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =====================================================
+    // 페이지 생성 / 삭제
+    // =====================================================
+    function createNewPage() {
+      const newPage = {
+        id: 'page_' + Date.now(),
+        icon: EMOJIS[Math.floor(Math.random() * 6)],
+        title: '',
+        updatedAt: new Date().toISOString(),
+        blocks: [
+          {
+            id: 'b_' + Date.now(),
+            type: 'paragraph',
+            text: ''
+          }
+        ]
+      };
+      state.pages.unshift(newPage);
+      state.activePageId = newPage.id;
+      saveState(true);
+      renderAll();
+      closeMobileSidebar();
+      setTimeout(() => {
+        document.getElementById('pageTitleInput').focus();
+      }, 50);
+    }
+
+    function requestDeletePage(pageId) {
+      if (state.pages.length <= 1) {
+        showToast('최소 1개의 페이지는 남아있어야 합니다.');
+        return;
+      }
+      const target = state.pages.find(p => p.id === pageId);
+      if (!target) return;
+      pendingDeletePageId = pageId;
+      document.getElementById('confirmModalDesc').textContent = `'${target.title.trim() || '제목 없음'}' 페이지를 삭제합니다. 삭제한 내용은 복구할 수 없습니다.`;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    function confirmDeletePage() {
+      if (!pendingDeletePageId) return;
+      state.pages = state.pages.filter(p => p.id !== pendingDeletePageId);
+      if (state.activePageId === pendingDeletePageId) {
+        state.activePageId = state.pages[0].id;
+      }
+      pendingDeletePageId = null;
+      document.getElementById('confirmModal').classList.add('hidden');
+      saveState(true);
+      renderAll();
+      showToast('페이지가 삭제되었습니다.');
+    }
+
+    // =====================================================
+    // JSON 백업 / 복원
+    // =====================================================
+    function exportJson() {
+      try {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const dateStr = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = `forest-note-backup-${dateStr}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('JSON 백업 파일을 저장했습니다.');
+      } catch (e) {
+        showToast('백업 파일 생성에 실패했습니다.');
+      }
+    }
+
+    function importJsonFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed || !Array.isArray(parsed.pages) || parsed.pages.length === 0) {
+            showToast('올바른 백업 JSON 파일이 아닙니다.');
+            return;
+          }
+          state.pages = parsed.pages;
+          state.activePageId = parsed.activePageId && state.pages.some(p => p.id === parsed.activePageId)
+            ? parsed.activePageId
+            : state.pages[0].id;
+          saveState(true);
+          renderAll();
+          closeMobileSidebar();
+          showToast(`${state.pages.length}개의 페이지를 불러왔습니다.`);
+        } catch (err) {
+          showToast('파일을 읽는 중 오류가 발생했습니다.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // =====================================================
+    // 사이드바 열기/닫기 (모바일 드로어)
+    // =====================================================
+    const sidebar = document.getElementById('sidebar');
+    const backdrop = document.getElementById('sidebarBackdrop');
+
+    function openMobileSidebar() {
+      sidebar.classList.remove('-translate-x-full');
+      backdrop.classList.remove('hidden');
+    }
+
+    function closeMobileSidebar() {
+      sidebar.classList.add('-translate-x-full');
+      backdrop.classList.add('hidden');
+    }
+
+    // =====================================================
+    // 이벤트 바인딩
+    // =====================================================
+    document.getElementById('toggleSidebarBtn').addEventListener('click', () => {
+      if (window.innerWidth < 1024) {
+        const isClosed = sidebar.classList.contains('-translate-x-full');
+        isClosed ? openMobileSidebar() : closeMobileSidebar();
+      } else {
+        sidebar.classList.toggle('hidden');
+      }
+    });
+    document.getElementById('closeSidebarBtn').addEventListener('click', closeMobileSidebar);
+    backdrop.addEventListener('click', closeMobileSidebar);
+
+    document.getElementById('newPageBtn').addEventListener('click', createNewPage);
+    document.getElementById('deleteCurrentPageBtn').addEventListener('click', () => {
+      requestDeletePage(state.activePageId);
+    });
+
+    document.getElementById('cancelDeleteBtn').addEventListener('click', () => {
+      pendingDeletePageId = null;
+      document.getElementById('confirmModal').classList.add('hidden');
+    });
+    document.getElementById('confirmDeleteBtn').addEventListener('click', confirmDeletePage);
+
+    // 페이지 제목 입력
+    document.getElementById('pageTitleInput').addEventListener('input', (e) => {
+      const page = getActivePage();
+      if (!page) return;
+      page.title = e.target.value;
+      page.updatedAt = new Date().toISOString();
+      document.getElementById('headerTitle').textContent = page.title.trim() || '제목 없음';
+      document.getElementById('pageMeta').textContent = `마지막 수정: ${formatTime(page.updatedAt)}`;
+      saveState(true);
+      renderSidebar();
+    });
+
+    // 이모지 팔레트 토글
+    const emojiBtn = document.getElementById('emojiPickerBtn');
+    const emojiPopover = document.getElementById('emojiPopover');
+    emojiBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      emojiPopover.classList.toggle('hidden');
+    });
+    document.addEventListener('click', (e) => {
+      if (!emojiPopover.contains(e.target) && e.target !== emojiBtn) {
+        emojiPopover.classList.add('hidden');
+      }
+    });
+
+    // 새 블록 추가 버튼들
+    document.querySelectorAll('.add-block-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const page = getActivePage();
+        if (!page) return;
+        const type = btn.dataset.addBlock;
+        const newBlock = {
+          id: 'b_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+          type,
+          text: ''
+        };
+        if (type === 'todo') newBlock.checked = false;
+        page.blocks.push(newBlock);
+        page.updatedAt = new Date().toISOString();
+        saveState(true);
+        renderBlocks();
+        setTimeout(() => {
+          const addedTa = document.querySelector(`[data-block-id="${newBlock.id}"]`);
+          if (addedTa) addedTa.focus();
+        }, 30);
+      });
+    });
+
+    // JSON 백업/불러오기
+    document.getElementById('exportJsonBtn').addEventListener('click', exportJson);
+    document.getElementById('importJsonBtn').addEventListener('click', () => {
+      document.getElementById('importFileInput').click();
+    });
+    document.getElementById('importFileInput').addEventListener('change', (e) => {
+      importJsonFile(e.target.files[0]);
+      e.target.value = '';
+    });
+
+    // 초기화 실행
+    loadState();
+    renderEmojiGrid();
+    renderAll();
+
+    // PWA 서비스 워커 등록
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch((err) => {
+          console.log('Service Worker 등록 실패:', err);
+        });
+      });
+    }
+  </script>
+</body>
+</html>
